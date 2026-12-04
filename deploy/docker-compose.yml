@@ -1,4 +1,4 @@
-# Garmin MCP + Caddy (HTTPS) для подключения к Claude как свой коннектор.
+# Garmin MCP + OAuth-шлюз + Caddy (HTTPS) для подключения к Claude как свой коннектор.
 # Запуск: cd deploy && docker compose up -d
 services:
   garmin-mcp:
@@ -20,18 +20,37 @@ services:
     expose:
       - "8000"
 
+  # OAuth 2.1 для Claude: регистрация клиента, вход через GitHub, проверка токенов для Caddy
+  oauth-gate:
+    build: ./oauth-gate
+    container_name: garmin-oauth-gate
+    restart: unless-stopped
+    environment:
+      - DOMAIN=${DOMAIN}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
+      - ALLOWED_GITHUB_ID=${ALLOWED_GITHUB_ID}
+      # Пусто — разрешены только адреса возврата claude.ai и claude.com
+      - OAUTH_ALLOWED_REDIRECT_URIS=${OAUTH_ALLOWED_REDIRECT_URIS:-}
+    volumes:
+      - oauth-data:/data
+    # Порт наружу НЕ открываем: доступ только через Caddy
+    expose:
+      - "9000"
+    mem_limit: 128m
+
   caddy:
     image: caddy:2
     container_name: garmin-caddy
     restart: unless-stopped
     depends_on:
       - garmin-mcp
+      - oauth-gate
     ports:
       - "80:80"
       - "443:443"
     environment:
       - DOMAIN=${DOMAIN}
-      - SECRET_PATH=${SECRET_PATH}
       - MCP_TOKEN=${MCP_TOKEN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -40,5 +59,6 @@ services:
 
 volumes:
   garmin-tokens:
+  oauth-data:
   caddy-data:
   caddy-config:

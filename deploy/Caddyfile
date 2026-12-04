@@ -1,13 +1,25 @@
 {$DOMAIN} {
-	# Секретный путь: https://DOMAIN/SECRET_PATH/mcp -> garmin-mcp:8000/mcp
-	handle_path /{$SECRET_PATH}/* {
+	# MCP: сначала oauth-gate проверяет OAuth-токен Claude, затем запрос уходит в garmin-mcp.
+	# При ответе не 2xx forward_auth возвращает клиенту ответ gate как есть:
+	# 401 с WWW-Authenticate: Bearer resource_metadata="…" запускает вход через OAuth.
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		forward_auth oauth-gate:9000 {
+			uri /verify
+		}
 		reverse_proxy garmin-mcp:8000 {
-			# Claude не умеет слать свой заголовок — подставляем токен сами
+			# OAuth-токен клиента меняем на внутренний общий токен garmin-mcp
 			header_up Authorization "Bearer {$MCP_TOKEN}"
 		}
 	}
 
-	# Всё остальное — 404
+	# Публичная часть OAuth: метаданные, регистрация, вход, выдача и отзыв токенов
+	@oauth path /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/openid-configuration /.well-known/openid-configuration/* /authorize /token /register /revoke /github/callback
+	handle @oauth {
+		reverse_proxy oauth-gate:9000
+	}
+
+	# Всё остальное, включая внутренний /verify, — 404
 	handle {
 		respond 404
 	}

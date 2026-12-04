@@ -1,0 +1,14 @@
+[project]
+name = "oauth-gate"
+version = "1.0.0"
+description = "OAuth 2.1 gate (DCR + PKCE + GitHub login) in front of the self-hosted Garmin MCP"
+requires-python = ">=3.12"
+# Точные версии зависимостей — в requirements.txt, по нему собирается образ
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = [
+    # Starlette 1.x советует httpx2 для TestClient; сам шлюз использует httpx для GitHub
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
