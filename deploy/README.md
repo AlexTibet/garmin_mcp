@@ -94,6 +94,12 @@ git pull --no-rebase --no-edit origin main
 cd deploy && docker compose up -d --build
 ```
 
+## Дополнительный сайт: Home Assistant
+
+В `Caddyfile` есть второй сайт `ha.167-172-169-184.sslip.io`: это Home Assistant домашнего хаба. Он доступен через обратный SSH-туннель на `167.172.169.184:8123` (служба `ha-tunnel` на хабе, пользователь `hatunnel` на сервере).
+
+Доступ только через Outline: Caddy пропускает лишь запросы с `remote_ip` самого сервера, остальным отвечает 403. Нужно правило файрвола: `ufw allow from 172.20.0.0/16 to 167.172.169.184 port 8123 proto tcp`.
+
 ## Обслуживание
 
 - Отозвать все выданные токены (Claude попросит войти заново): `docker compose exec oauth-gate python -m oauth_gate revoke-all`
